@@ -26,7 +26,7 @@ const declarations = await Promise.all(fonts.map(async ([name, file, license, ex
 @font-face{font-family:"${name}";src:url(data:font/${extension};base64,${bytes.toString('base64')}) format('${format}');font-display:swap}`;
 }));
 const styles = await Promise.all([
-  ...['etc/styles.css', 'assets/wadi-el-hol.css', 'assets/genesis-cuneiform.css', 'lib/nhs/view.css', 'lib/nsh.css'].map(file => read(file, 'utf8')),
+  ...['etc/styles.css', 'assets/wadi-el-hol.css', 'assets/genesis-cuneiform.css', 'lib/nsh.css'].map(file => read(file, 'utf8')),
   verseCSS(fileURLToPath(new URL('etc/default/verse-source.css', root))),
 ]);
 await writeFile(new URL('styles.css', root), [...declarations, ...styles].join('\n'));

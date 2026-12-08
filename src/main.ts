@@ -24,7 +24,6 @@ import { genesisBackgrounds } from '../lib/welcome-background.mjs';
 import { Navigator, ConsoleView, TextView, NAV, CONSOLE, TEXT, button, prompt } from './views';
 import { Atlas, ATLAS } from './atlas';
 import { installHotkeys } from './hotkeys';
-import { NHS, NHSView } from './nhs';
 import { createSeed, hostOnly, seeds, universeName } from '../lib/universe-seeds.cjs';
 import { mountGuide } from '../lib/nsh.cjs';
 import { mountTerminalSettings } from '../lib/terminal-settings-view.mjs';
@@ -91,7 +90,6 @@ export default class YHWH extends Plugin {
     this.registerView(CONSOLE, leaf => new ConsoleView(leaf, this));
     this.registerView(TEXT, leaf => new TextView(leaf, this));
     this.registerView(ATLAS, leaf => new Atlas(leaf, this));
-    this.registerView(NHS, leaf => new NHSView(leaf));
     this.registerView(SONGS, leaf => new SongLibrary(leaf, () => this.level().id));
     this.addRibbonIcon('flame', ui("yhwh-open-navigator"), () => {
       this.useMail('files');
@@ -106,8 +104,6 @@ export default class YHWH extends Plugin {
       ['focus-files', ui("toggle-file-manager-in-the-workspace"), () => this.toggleFilesFocus(), 'd'],
       ['toggle-console', ui("toggle-navigation-console"), () => this.toggle(CONSOLE), 'b'],
       ['open-atlas', ui("open-3d-directory"), () => this.show(ATLAS)],
-      ['new-human-school', 'New Human School', () => this.school(null)],
-      ['new-human-school-folder', 'New Human School · Practice this folder', () => this.school(this.folder)],
       ['emails', 'Read YHWH emails', () => this.emails()],
       ['songs', 'Songs', () => this.songLinks()],
       ['manage-bshrc', 'Manage ~/.bshrc', () => this.manageBshrc()],
@@ -285,12 +281,6 @@ export default class YHWH extends Plugin {
     const leaves = this.app.workspace.getLeavesOfType(type);
     if (leaves.length) leaves.forEach(leaf => leaf.detach());
     else await this.show(type);
-  }
-  async school(folder: string | null) {
-    const workspace = this.app.workspace;
-    const leaf = workspace.getLeavesOfType(NHS)[0] ?? workspace.getLeaf('tab');
-    await leaf.setViewState({ type: NHS, state: { folder }, active: true });
-    await workspace.revealLeaf(leaf);
   }
   async toggleFilesFocus() {
     const center = this.app.workspace.getLeavesOfType(NAV).filter(leaf => leaf.getRoot() === this.app.workspace.rootSplit);
