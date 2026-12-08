@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+const { spawnSync } = require('node:child_process');
+const { resolve } = require('node:path');
+const argv = process.argv.slice(2);
+
+if (argv.length === 0 || argv[0] === 'open') {
+  const url = 'obsidian://open' + (argv[1] ? '?path=' + encodeURIComponent(resolve(argv[1])) : '');
+  const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'rundll32' : 'xdg-open';
+  const args = process.platform === 'win32' ? ['url.dll,FileProtocolHandler', url] : [url];
+  const result = spawnSync(command, args, { stdio: 'inherit' });
+  if (result.error) console.error(`yhwh-obsidian: ${result.error.message}`);
+  process.exitCode = result.status ?? 1;
+} else if (argv[0] === '--version') {
+  console.log(require('../package.json').version);
+} else {
+  import('../scripts/cli.mjs').then(({ main }) => main(argv)).catch(error => {
+    console.error(`yhwh-obsidian: ${error.message}`);
+    process.exitCode = 1;
+  });
+}
