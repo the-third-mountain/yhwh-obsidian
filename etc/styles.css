@@ -28,9 +28,9 @@
 .yhwh-wordmark { font: 25px YHWH-Phoenician, sans-serif; color: var(--yhwh-accent); letter-spacing: 2px; white-space: nowrap; }
 .yhwh-title { flex: 1; font-weight: 600; }
 .yhwh-heading > button { border: 0; box-shadow: none; background: transparent; }
-.yhwh-mode-controls { position: relative; display: flex; align-items: center; gap: 6px; margin-bottom: 16px; }
-.yhwh-energy { display: flex; flex: 1; min-width: 0; align-items: center; gap: 7px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
-.yhwh-energy input { flex: 1; min-width: 0; margin: 0; accent-color: var(--yhwh-accent); }
+.yhwh-mode-controls { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 16px; }
+.yhwh-energy { display: flex; flex: 1; min-width: min(100%, 11rem); align-items: center; gap: 7px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.yhwh-energy input { flex: 1; min-width: 2rem; margin: 0; accent-color: var(--yhwh-accent); }
 .yhwh-mode-song { display: grid; place-items: center; width: 28px; height: 28px; color: var(--text-muted); }
 .yhwh-mode-song[hidden], .yhwh-circus-toggle[hidden] { display: inline-grid !important; visibility: hidden; }
 .yhwh-mode-song:hover { color: var(--text-normal); }
