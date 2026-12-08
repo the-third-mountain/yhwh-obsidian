@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 
 const compiled = await build({ entryPoints: [new URL('../src/core.ts', import.meta.url).pathname], bundle: true, format: 'esm', write: false });
 const core = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
-const { resolvePath, parent, ancestors, config, words, isText, settings } = core;
+const { resolvePath, parent, ancestors, config, words, consoleWords, isText, settings } = core;
 
 test('vault paths navigate naturally without escaping the vault', () => {
   assert.equal(resolvePath('Books/Draft', '../Notes/a.md'), 'Books/Notes/a.md');
@@ -22,6 +22,17 @@ test('command arguments preserve quoted paths, apostrophes, escapes and empty ar
   assert.deepEqual(words('new ""'), ['new', '']);
   assert.deepEqual(words('cat "God\'s notes.md"'), ['cat', "God's notes.md"]);
   assert.throws(() => words('open "unfinished'), /Unclosed quote/);
+});
+
+test('saved Letters run one vault command and preserve quoted arguments', () => {
+  const { commandAliases } = settings({ commandAliases: {
+    wr: 'cd "/Writing room/Notes"', rd: 'cat', cd: 'pwd', long: 'ls', '?': 'pwd', no: 7,
+  } });
+  assert.deepEqual(commandAliases, { wr: 'cd "/Writing room/Notes"', rd: 'cat', cd: 'pwd' });
+  assert.deepEqual(consoleWords('wr', commandAliases), ['cd', '/Writing room/Notes']);
+  assert.deepEqual(consoleWords('rd "God\'s notes.md"', commandAliases), ['cat', "God's notes.md"]);
+  assert.deepEqual(consoleWords('ls ../', commandAliases), ['ls', '../']);
+  assert.deepEqual(consoleWords('', commandAliases), []);
 });
 test('folder configuration uses path boundaries and source order', () => {
   const rc = '/\n    energy=100\n    title="Default # title" # outside comment\n/Books\n    mode=nietzsche\n/Bookstore\n    mode=dawkins';

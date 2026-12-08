@@ -29,6 +29,7 @@ import { mountGuide } from '../lib/nsh.cjs';
 import { mountTerminalSettings } from '../lib/terminal-settings-view.mjs';
 import { mountUnixBasics } from '../lib/unix-basics.mjs';
 import { SongLibrary, SONGS } from './song-library';
+import { QuickCommand } from './quick-command';
 const { planName } = require('../lib/names.mjs') as {
   planName(request: { kind: string; type: string; name: string; agent: string; description: string }): {
     directories: string[]; files: { path: string; content: string }[]; path: string; directory: boolean;
@@ -60,6 +61,7 @@ export default class YHWH extends Plugin {
   private videoHidesConsole?: WorkspaceLeaf;
   private hiddenConsoleGroups = new Set<HTMLElement>();
   private hotkeys?: ReturnType<typeof installHotkeys>;
+  private commandPrompt?: QuickCommand;
   private folderHistory: string[] = [];
   private folderHistoryIndex = -1;
   private closed = false;
@@ -135,6 +137,11 @@ export default class YHWH extends Plugin {
         this.run(callback);
       },
     });
+    this.addCommand({
+      id: 'initial-command', name: 'Initial · quick command',
+      hotkeys: [{ modifiers: ['Ctrl', 'Alt'], key: 'i' }],
+      callback: () => this.openCommand(),
+    });
     this.addSettingTab(new YHWHSettings(this));
     this.registerEvent(this.app.workspace.on('file-open', file => {
       const view = this.app.workspace.getActiveViewOfType(FileView);
@@ -173,6 +180,11 @@ export default class YHWH extends Plugin {
   }
   navigatorKey(event: KeyboardEvent, navigator: Navigator) {
     return this.hotkeys?.dispatch(event, { pane: 'files', navigator }) ?? true;
+  }
+  openCommand() {
+    if (this.commandPrompt) { this.commandPrompt.focusPrompt(); return; }
+    this.commandPrompt = new QuickCommand(this, () => { this.commandPrompt = undefined; });
+    this.commandPrompt.open();
   }
   openHotkeys() {
     this.useMail('hotkeys');
@@ -1071,7 +1083,7 @@ export default class YHWH extends Plugin {
     this.external(el, ui("the-dynamic-linker-"), 'https://thedynamiclinker.com');
     modal.open();
   }
-  onunload() { this.mailActivity?.stop(); this.closed = true; this.navigation++; this.listeners.clear(); this.clearCircus(); this.restoreConsole(); }
+  onunload() { this.commandPrompt?.close(); this.mailActivity?.stop(); this.closed = true; this.navigation++; this.listeners.clear(); this.clearCircus(); this.restoreConsole(); }
 }
 
 class YHWHSettings extends PluginSettingTab {

@@ -15,13 +15,17 @@ export interface Settings {
   initialHints: boolean;
   autoOpen: boolean;
   folder: string;
+  commandAliases: Record<string, string>;
   copy: Record<CopyKey, string>;
 }
-export const DEFAULTS: Settings = { ...defaults, edition: editionState(), copy: { ...COPY } };
+export const DEFAULTS: Settings = { ...defaults, edition: editionState(), commandAliases: {}, copy: { ...COPY } };
+export const validLetterName = (name: string) => /^\p{L}{1,3}$/u.test(name);
 export function settings(data: Partial<Settings> | null): Settings {
   return { ...DEFAULTS, ...data, energy: energy(data?.energy ?? 100), edition: editionState(data?.edition), developerMode: data?.developerMode === true,
     initialHints: data?.initialHints !== false,
     genesisBackground: data?.genesisBackground === 'cuneiform' ? 'cuneiform' : defaults.genesisBackground,
+    commandAliases: Object.fromEntries(Object.entries(data?.commandAliases ?? {})
+      .filter(([name, source]) => validLetterName(name) && typeof source === 'string' && source.trim())),
     copy: Object.fromEntries(Object.entries(COPY).map(([k, v]) =>
       [k, typeof data?.copy?.[k as CopyKey] === 'string' ? data.copy[k as CopyKey] : v])) as Settings['copy'] };
 }
@@ -65,6 +69,13 @@ export function words(line: string): string[] {
   if (quote || escaped) throw new Error('Unclosed quote or trailing escape.');
   if (started) out.push(word);
   return out;
+}
+
+export function consoleWords(line: string, aliases: Record<string, string>): string[] {
+  const tokens = words(line);
+  const command = tokens[0];
+  if (command && Object.hasOwn(aliases, command)) return [...words(aliases[command]), ...tokens.slice(1)];
+  return tokens;
 }
 type Overrides = Partial<Pick<Settings, 'energy' | 'accent' | 'title' | 'bg' | 'followActive'>>;
 export function config(text: string, directory: string, current: string): { values: Overrides; errors: string[] } {

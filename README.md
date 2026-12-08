@@ -46,6 +46,9 @@ or simply copy the three plugin files to your vault's plugin directory.
   normal workspace tab, preserving existing editor tabs. **Ctrl+B** toggles
   the command line in a horizontal split below the active workspace pane.
   Obsidian allows dragging, resizing and docking these views normally.
+- **Ctrl+Alt+I** opens a compact vault command prompt. Use **Letters** to
+  define short aliases or **Save this folder** to create one that jumps back
+  to the current location. Letters are saved in the vault’s YHWH plugin data.
 - **Ctrl+1–9** and **Alt+1–9** select tabs in the current document tab group.
   **Alt+H/J/K/L** moves focus between the navigator, vault console, and
   document. **F6** and **Shift+F6** cycle visible panes.

@@ -156,3 +156,22 @@
 .song-picker :is(a, button) { display: block; width: 100%; height: auto; padding: .4em .6em; text-align: start; }
 .song-picker :is(a, button):is(:hover, :focus-visible) { background: var(--background-modifier-hover); }
 .yhwh-song-video { display: block; width: 100%; max-height: 75vh; background: #000; }
+
+.yhwh-quick-command-layer .modal-bg { opacity: .23; }
+.modal.yhwh-quick-command {
+  width: min(520px, calc(100vw - 24px));
+  max-height: min(440px, 75dvh);
+  background: color-mix(in srgb, var(--background-primary) 90%, transparent);
+  backdrop-filter: blur(6px);
+}
+.yhwh-quick-command .modal-title { font-size: 1rem; }
+.yhwh-quick-line, .yhwh-quick-actions { display: flex; align-items: center; gap: 8px; }
+.yhwh-quick-line > span { color: var(--interactive-accent); font: 1.1rem var(--font-monospace); }
+.yhwh-quick-line input { flex: 1; min-width: 0; font: 16px var(--font-monospace); }
+.yhwh-quick-actions { flex-wrap: wrap; margin-top: 10px; }
+.yhwh-quick-output { max-height: 26dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.yhwh-quick-letter label { display: grid; gap: 4px; margin-top: 8px; }
+.yhwh-quick-letter input { width: 100%; font: 16px var(--font-monospace); }
+.yhwh-quick-letter [role='alert']:empty { display: none; }
+.yhwh-quick-letters { display: grid; gap: 4px; margin-top: 8px; }
+.yhwh-quick-letters button { height: auto; justify-content: start; white-space: normal; overflow-wrap: anywhere; }

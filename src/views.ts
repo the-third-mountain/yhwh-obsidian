@@ -7,7 +7,7 @@ import { ORIGIN as circusOrigin } from '../lib/circus.cjs';
 import mailImages from '../lib/mode-mail-images.mjs';
 import { addWelcomeBackground } from '../lib/welcome-background.mjs';
 import type YHWH from './main';
-import { parent, resolvePath, words } from './core';
+import { consoleWords, parent, resolvePath, words } from './core';
 import { ATLAS } from './atlas';
 import { seeds } from '../lib/universe-seeds.cjs';
 const exodusImage: string = require('../assets/exodus-sinai.jpg');
@@ -345,6 +345,86 @@ export class Navigator extends ItemView {
 
 const HELP = ui("vault-commands-quote-paths-containing-spaces-hel") + '\ngetat · print @\nsetat [DIRECTORY] · set @\ncwat [DIRECTORY] · print or set @\nun [new | cd | go | ls]';
 
+export async function runConsoleCommand(p: YHWH, line: string,
+  { write, clear }: { write: (text: string) => void; clear: () => void }) {
+  let [command, ...args] = consoleWords(line, p.settings.commandAliases);
+  if ((command === 'get' || command === 'set') && args[0] === 'at') {
+    args.shift();
+    command += 'at';
+  }
+  const at = (i = 0) => {
+    const value = args[i] ?? '';
+    return value === '@' || value.startsWith('@/') ? resolvePath(p.anchor, value.slice(2)) : resolvePath(p.folder, value);
+  };
+  const entry = (i = 0) => {
+    if (!args[i]) throw new Error(ui("a-path-is-required-"));
+    const file = p.app.vault.getAbstractFileByPath(at(i));
+    if (!file) throw new Error(ui("not-found-", args[i]));
+    return file;
+  };
+  const arity = (min: number, max = min) => { if (args.length < min || args.length > max) throw new Error(ui("wrong-number-of-arguments-for-type-help-", command)); };
+  if (command === 'help') { arity(0); write(HELP + '\n/   Slash commands\n/name   Add a skill\n/place   Add a place'); }
+  else if (command === '/') { arity(0); p.slashCommands(); }
+  else if (command === '/name' || command === '/place') { arity(0); p.addShellName(command === '/place' ? 'place' : 'thing'); }
+  else if (command === 'clear') { arity(0); clear(); }
+  else if (command === 'pwd') { arity(0); write('/' + p.folder); }
+  else if (command === 'getat') { arity(0); write('/' + p.anchor); }
+  else if (command === 'setat') { arity(0, 1); p.setAnchor(at()); }
+  else if (command === 'cwat') { arity(0, 1); if (args.length) p.setAnchor(at()); else write('/' + p.anchor); }
+  else if (command === 'cd') { arity(0, 1); await p.go(args.length ? at() : ''); }
+  else if (command === 'ls') {
+    arity(0, 1); const folder = p.app.vault.getAbstractFileByPath(at() || '/');
+    if (!(folder instanceof TFolder)) throw new Error(ui("not-a-folder-"));
+    write(folder.children.map(f => f.name + (f instanceof TFolder ? '/' : '')).sort().join('\n') || '(empty)');
+  } else if (command === 'open' || command === 'edit') {
+    arity(1); const file = entry();
+    if (file instanceof TFolder) await p.go(file.path);
+    else if (file instanceof TFile) await p.open(file, true);
+  } else if (command === 'new') {
+    arity(1); const file = await p.app.vault.create(at(), ''); await p.open(file, true); write(ui("created") + file.path);
+  } else if (command === 'mkdir') {
+    arity(1); await p.app.vault.createFolder(at()); write(ui("created") + at());
+  } else if (command === 'un') {
+    const action = args.shift();
+    if (action === 'new') {
+      arity(0, 2);
+      if (args.length) write(await p.makeUniverse(args[0], args[1]));
+      else p.universeDialog();
+    } else if (action === 'cd') {
+      arity(0, 1); await p.enterUniverse(at());
+    } else if (action === 'go') {
+      arity(0, 1); await p.openFolderView(at());
+    } else if (action === 'ls') {
+      arity(0); write(seeds.map(seed => `${seed.id}\t${seed.image || seed.description}`).join('\n'));
+    } else write('un new   un cd   un go   un ls');
+  } else if (command === 'nu') {
+    arity(1, 2); write(await p.makeUniverse(args[0], args[1]));
+  } else if (command === 'go') {
+    arity(0, 1); await p.openFolderView(at());
+  } else if (command === 'mv') {
+    arity(2); const destination = at(1); await p.app.fileManager.renameFile(entry(), destination); write(ui("moved-to") + destination);
+  } else if (command === 'cat') {
+    arity(1); const file = entry();
+    if (!(file instanceof TFile) || file.stat.size > 64_000) throw new Error(ui("choose-a-text-file-smaller-than-64-kb-"));
+    const bytes = await p.app.vault.readBinary(file);
+    if (new Uint8Array(bytes).includes(0)) throw new Error(ui("this-looks-like-a-binary-file-"));
+    write(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } else if (command === 'find') {
+    arity(1); const prefix = p.folder ? p.folder + '/' : '';
+    const files = p.app.vault.getAllLoadedFiles().filter(f => f.path.startsWith(prefix) && f.name.toLowerCase().includes(args[0].toLowerCase()));
+    write(files.slice(0, 200).map(f => f.path).join('\n') || ui("no-matching-paths-"));
+    if (files.length > 200) write(ui("matches-showing-the-first-200-", files.length));
+  } else if (command === 'mode') {
+    arity(1);
+    const amount = themeEnergy(args[0]);
+    if (amount === undefined) throw new Error('Choose Dawkins, Nietzsche, Genesis, or Exodus.');
+    await p.selectLevel(amount);
+    write(ui("current-mode-folder-configuration-may-override-t", p.level().id));
+  } else if (command === 'three') { arity(0); await p.show(ATLAS); }
+  else if (command === 'hello') { arity(0); write(p.current.energy ? p.settings.copy.hello : ui("hello-world-")); }
+  else throw new Error(ui("unknown-vault-command-type-help-", command));
+}
+
 export class ConsoleView extends ItemView {
   private unsubscribe?: () => void;
   private output!: HTMLElement;
@@ -422,84 +502,8 @@ export class ConsoleView extends ItemView {
       } else if (matches.length) this.write(matches.map(f => f.name).join('  '));
     } catch { /* Incomplete quotes are still being typed. */ }
   }
-  async execute(line: string) {
-    const p = this.plugin;
-    let [command, ...args] = words(line);
-    if ((command === 'get' || command === 'set') && args[0] === 'at') {
-      args.shift();
-      command += 'at';
-    }
-    const at = (i = 0) => {
-      const value = args[i] ?? '';
-      return value === '@' || value.startsWith('@/') ? resolvePath(p.anchor, value.slice(2)) : resolvePath(p.folder, value);
-    };
-    const entry = (i = 0) => {
-      if (!args[i]) throw new Error(ui("a-path-is-required-"));
-      const file = this.app.vault.getAbstractFileByPath(at(i));
-      if (!file) throw new Error(ui("not-found-", args[i]));
-      return file;
-    };
-    const arity = (min: number, max = min) => { if (args.length < min || args.length > max) throw new Error(ui("wrong-number-of-arguments-for-type-help-", command)); };
-    if (command === 'help') { arity(0); this.write(HELP + '\n/   Slash commands\n/name   Add a skill\n/place   Add a place'); }
-    else if (command === '/') { arity(0); p.slashCommands(); }
-    else if (command === '/name' || command === '/place') { arity(0); p.addShellName(command === '/place' ? 'place' : 'thing'); }
-    else if (command === 'clear') { arity(0); this.output.empty(); }
-    else if (command === 'pwd') { arity(0); this.write('/' + p.folder); }
-    else if (command === 'getat') { arity(0); this.write('/' + p.anchor); }
-    else if (command === 'setat') { arity(0, 1); p.setAnchor(at()); }
-    else if (command === 'cwat') { arity(0, 1); if (args.length) p.setAnchor(at()); else this.write('/' + p.anchor); }
-    else if (command === 'cd') { arity(0, 1); await p.go(args.length ? at() : ''); }
-    else if (command === 'ls') {
-      arity(0, 1); const folder = this.app.vault.getAbstractFileByPath(at() || '/');
-      if (!(folder instanceof TFolder)) throw new Error(ui("not-a-folder-"));
-      this.write(folder.children.map(f => f.name + (f instanceof TFolder ? '/' : '')).sort().join('\n') || '(empty)');
-    } else if (command === 'open' || command === 'edit') {
-      arity(1); const file = entry();
-      if (file instanceof TFolder) await p.go(file.path);
-      else if (file instanceof TFile) await p.open(file, true);
-    } else if (command === 'new') {
-      arity(1); const file = await this.app.vault.create(at(), ''); await p.open(file, true); this.write(ui("created") + file.path);
-    } else if (command === 'mkdir') {
-      arity(1); await this.app.vault.createFolder(at()); this.write(ui("created") + at());
-    } else if (command === 'un') {
-      const action = args.shift();
-      if (action === 'new') {
-        arity(0, 2);
-        if (args.length) this.write(await p.makeUniverse(args[0], args[1]));
-        else p.universeDialog();
-      } else if (action === 'cd') {
-        arity(0, 1); await p.enterUniverse(at());
-      } else if (action === 'go') {
-        arity(0, 1); await p.openFolderView(at());
-      } else if (action === 'ls') {
-        arity(0); this.write(seeds.map(seed => `${seed.id}\t${seed.image || seed.description}`).join('\n'));
-      } else this.write('un new   un cd   un go   un ls');
-    } else if (command === 'nu') {
-      arity(1, 2); this.write(await p.makeUniverse(args[0], args[1]));
-    } else if (command === 'go') {
-      arity(0, 1); await p.openFolderView(at());
-    } else if (command === 'mv') {
-      arity(2); const destination = at(1); await this.app.fileManager.renameFile(entry(), destination); this.write(ui("moved-to") + destination);
-    } else if (command === 'cat') {
-      arity(1); const file = entry();
-      if (!(file instanceof TFile) || file.stat.size > 64_000) throw new Error(ui("choose-a-text-file-smaller-than-64-kb-"));
-      const bytes = await this.app.vault.readBinary(file);
-      if (new Uint8Array(bytes).includes(0)) throw new Error(ui("this-looks-like-a-binary-file-"));
-      this.write(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-    } else if (command === 'find') {
-      arity(1); const prefix = p.folder ? p.folder + '/' : '';
-      const files = this.app.vault.getAllLoadedFiles().filter(f => f.path.startsWith(prefix) && f.name.toLowerCase().includes(args[0].toLowerCase()));
-      this.write(files.slice(0, 200).map(f => f.path).join('\n') || ui("no-matching-paths-"));
-      if (files.length > 200) this.write(ui("matches-showing-the-first-200-", files.length));
-    } else if (command === 'mode') {
-      arity(1);
-      const amount = themeEnergy(args[0]);
-      if (amount === undefined) throw new Error('Choose Dawkins, Nietzsche, Genesis, or Exodus.');
-      await p.selectLevel(amount);
-      this.write(ui("current-mode-folder-configuration-may-override-t", p.level().id));
-    } else if (command === 'three') { arity(0); await p.show(ATLAS); }
-    else if (command === 'hello') { arity(0); this.write(p.current.energy ? p.settings.copy.hello : ui("hello-world-")); }
-    else throw new Error(ui("unknown-vault-command-type-help-", command));
+  execute(line: string) {
+    return runConsoleCommand(this.plugin, line, { write: text => this.write(text), clear: () => this.output.empty() });
   }
   async onClose() { this.unsubscribe?.(); }
 }
