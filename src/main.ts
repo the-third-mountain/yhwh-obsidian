@@ -52,7 +52,7 @@ export default class YHWH extends Plugin {
   configErrors: string[] = [];
   listeners = new Set<() => void>();
   private navigation = 0;
-  private openingInPlace = new Set<TFile>();
+  private openingInPlace = 0;
   private saving: Promise<void> = Promise.resolve();
   private savingUpgrade = false;
   samuelMode = false;
@@ -145,7 +145,7 @@ export default class YHWH extends Plugin {
       if (view) this.editor = view.leaf;
       if (view?.getViewType() === 'video') this.videoHidesConsole = view.leaf;
       this.updateConsoleVisibility();
-      if (file && this.current.followActive && !this.openingInPlace.has(file)) this.run(() => this.go(file.parent?.path ?? ''));
+      if (file && this.current.followActive && this.openingInPlace === 0) this.run(() => this.go(file.parent?.path ?? ''));
     }));
     this.registerEvent(this.app.workspace.on('active-leaf-change', leaf => {
       if (leaf?.view.getViewType() === 'video') this.videoHidesConsole = leaf;
@@ -378,10 +378,11 @@ export default class YHWH extends Plugin {
       if (leaf.view instanceof FileView || leaf.view.getViewType() === 'empty') editors.push(leaf);
     });
     const editor = editors.includes(this.editor!) ? this.editor : editors[0];
-    if (editor) workspace.setActiveLeaf(editor, { focus: false });
-    const leaf = workspace.getLeaf(newTab ? 'tab' : false);
-    if (keepFolder) this.openingInPlace.add(file);
+    if (keepFolder) this.openingInPlace++;
     try {
+      // Switching editors can fire file-open before the requested file opens.
+      if (editor) workspace.setActiveLeaf(editor, { focus: false });
+      const leaf = workspace.getLeaf(newTab ? 'tab' : false);
       if (native.has(file.extension.toLowerCase())) await leaf.openFile(file);
       else await leaf.setViewState({ type: TEXT, state: { file: file.path }, active: true });
       this.editor = leaf;
@@ -392,7 +393,7 @@ export default class YHWH extends Plugin {
         leaf.view.containerEl.querySelector('video')?.focus();
       }
     } finally {
-      if (keepFolder) this.openingInPlace.delete(file);
+      if (keepFolder) this.openingInPlace--;
     }
   }
   async newFile() {

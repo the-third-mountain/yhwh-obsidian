@@ -309,7 +309,11 @@ const { spawnSync } = require('node:child_process');
     await explorer.getByRole('button', { name: 'List view', exact: true }).click();
     await explorer.locator('.yhwh-files[data-view="list"]').waitFor();
     await explorer.getByRole('button', { name: 'Open Creation.md', exact: true }).click();
-    await page.waitForFunction(() => app.workspace.getActiveFile()?.path === 'Notes/Creation.md');
+    await page.waitForFunction(() => app.workspace.getActiveFile()?.path === 'Notes/Creation.md'
+      && app.plugins.plugins.yhwh.openingInPlace === 0);
+    assert.equal(await evaluate(() => app.plugins.plugins.yhwh.folder), '');
+    await notes.click();
+    await notes.click();
     await page.waitForFunction(() => app.plugins.plugins.yhwh.folder === 'Notes');
     await parentRow.press('Enter');
     await page.waitForFunction(() => app.plugins.plugins.yhwh.folder === '');
