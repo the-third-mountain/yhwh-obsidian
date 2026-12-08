@@ -8,7 +8,9 @@ const target = resolve(destination);
 const marker = '.yhwh-obsidian-install';
 
 async function inventory(root, path = '', checksums = {}) {
-  for (const entry of await readdir(join(root, path), { withFileTypes: true })) {
+  const entries = await readdir(join(root, path), { withFileTypes: true });
+  entries.sort((left, right) => left.name.localeCompare(right.name));
+  for (const entry of entries) {
     const name = join(path, entry.name);
     if (name === marker) continue;
     if (entry.isDirectory()) await inventory(root, name, checksums);

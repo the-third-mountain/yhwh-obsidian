@@ -270,3 +270,5 @@ the `..` row or the list background to move them through Obsidian's file
 manager. Existing destinations and self/descendant moves are refused. On touch
 hosts without native dragging, use **Rename or move** in the context menu. PDF
 scrolling uses Obsidian's native viewer.
+
+The plugin moved here from [the YHWH monolith](https://github.com/yhwhs-sacred-landfill/yhwh-monolith).
