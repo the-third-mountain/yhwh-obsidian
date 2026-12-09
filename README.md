@@ -42,10 +42,11 @@ or simply copy the three plugin files to your vault's plugin directory.
 
 - **Flame ribbon icon** opens the navigator in the left sidebar. It opens on
   startup by default; change that in the plugin settings.
-- **Ctrl+E** toggles the navigator. **Ctrl+D** toggles a larger file manager in a
-  normal workspace tab, preserving existing editor tabs. **Ctrl+B** toggles
-  the command line in a horizontal split below the active workspace pane.
-  Obsidian allows dragging, resizing and docking these views normally.
+- **Ctrl+Shift+E** and **Ctrl+F** cycle Files through hidden, the left sidebar,
+  and an expanded workspace tab. Hold **Ctrl+Shift** or **Alt+Shift** with
+  Right/Left to grow or shrink Files, or with Up/Down to grow or shrink the
+  vault console. **Ctrl+E** toggles the navigator and **Ctrl+B** toggles
+  the vault console. Obsidian allows dragging, resizing and docking these views.
 - **Ctrl+Alt+I** opens a compact vault command prompt. Use **Letters** to
   define short aliases or **Save this folder** to create one that jumps back
   to the current location. Letters are saved in the vault’s YHWH plugin data.

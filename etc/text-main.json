@@ -45,7 +45,7 @@
   "circus-unavailable-": "Circus unavailable ({{0}}).",
   "the-cartoon-could-not-be-loaded-": "The cartoon could not be loaded.",
   "yhwh-help-and-about": "YHWH · help and about",
-  "navigate-with-the-left-pane-use-alt-to-go-up-and": "Navigate with the left pane; use Alt+↑ to go up and Enter to open a selected entry. Ctrl+E toggles the navigator, Ctrl+D opens it in a workspace tab, and Ctrl+B toggles the navigation console. Reassign conflicts in Settings → Hotkeys.",
+  "navigate-with-the-left-pane-use-alt-to-go-up-and": "Use Alt+↑ to go up and Enter to open a selected item. Ctrl+Shift+E and Ctrl+F cycle the Files pane. Hold Ctrl+Shift or Alt+Shift with Left/Right to size Files or Down/Up to size the vault console. Reassign conflicts in Settings → Hotkeys.",
   "the-console-understands-help-pwd-ls-cd-open-new-": "The console understands help, pwd, ls, cd, open, new, mkdir, mv, cat, find, mode, three, hello and clear. It is a vault command line. Run help there for syntax. Native Obsidian tabs, Markdown, themes, backlinks and plugins continue to work.",
   "about-us-": "About Us ↗",
   "about-yhwh-genesis-by-the-nameless-": "About YHWH · Genesis by The Nameless ↗",

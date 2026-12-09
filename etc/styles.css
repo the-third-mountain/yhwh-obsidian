@@ -1,4 +1,6 @@
-.workspace-tabs.yhwh-console-hidden-for-video { display: none; }
+.workspace-tabs:is(.yhwh-console-hidden-for-video, .yhwh-console-hidden) { display: none; }
+.yhwh-console-maximized-split > :is(.workspace-tabs, .workspace-split, .workspace-leaf-resize-handle):not(.yhwh-console-maximized) { display: none; }
+.yhwh-console-maximized-split > .yhwh-console-maximized { flex: 1 1 0% !important; }
 /* Obsidian uses a 10px overlay for an insertion between tab headers. */
 .workspace-drop-overlay[style*="width: 10px;"] { transition: none; }
 .workspace-drop-overlay[style*="width: 10px;"]::before {

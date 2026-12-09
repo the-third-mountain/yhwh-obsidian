@@ -60,6 +60,8 @@ export default class YHWH extends Plugin {
   private editor?: WorkspaceLeaf;
   private videoHidesConsole?: WorkspaceLeaf;
   private hiddenConsoleGroups = new Set<HTMLElement>();
+  private consoleLayout?: { group: HTMLElement; split: HTMLElement; maximized: boolean };
+  private paneChange = Promise.resolve();
   private hotkeys?: ReturnType<typeof installHotkeys>;
   private commandPrompt?: QuickCommand;
   private folderHistory: string[] = [];
@@ -103,7 +105,7 @@ export default class YHWH extends Plugin {
     const commands: Array<[string, string, () => unknown, string?]> = [
       ['open-navigator', ui("open-navigator"), () => this.show(NAV)],
       ['toggle-navigator', ui("toggle-navigator"), () => this.toggle(NAV), 'e'],
-      ['focus-files', ui("toggle-file-manager-in-the-workspace"), () => this.toggleFilesFocus(), 'd'],
+      ['focus-files', ui("toggle-file-manager-in-the-workspace"), () => this.toggleFilesFocus()],
       ['toggle-console', ui("toggle-navigation-console"), () => this.toggle(CONSOLE), 'b'],
       ['open-atlas', ui("open-3d-directory"), () => this.show(ATLAS)],
       ['emails', 'Read YHWH emails', () => this.emails()],
@@ -151,8 +153,15 @@ export default class YHWH extends Plugin {
       if (file && this.current.followActive && this.openingInPlace === 0) this.run(() => this.go(file.parent?.path ?? ''));
     }));
     this.registerEvent(this.app.workspace.on('active-leaf-change', leaf => {
+      if (this.consoleLayout?.maximized && leaf && leaf.getRoot() === this.app.workspace.rootSplit
+          && leaf.view.getViewType() !== CONSOLE) this.setConsoleLayout();
       if (leaf?.view.getViewType() === 'video') this.videoHidesConsole = leaf;
       this.updateConsoleVisibility(leaf ?? undefined);
+    }));
+    this.registerEvent(this.app.workspace.on('layout-change', () => {
+      const layout = this.consoleLayout;
+      if (layout && (layout.group.parentElement !== layout.split
+          || !layout.group.querySelector('.workspace-leaf-content[data-type="yhwh-console"]'))) this.setConsoleLayout();
     }));
     const filesChanged = () => {
       if (this.folder && !(this.app.vault.getAbstractFileByPath(this.folder) instanceof TFolder)) this.run(() => this.go(''));
@@ -258,7 +267,10 @@ export default class YHWH extends Plugin {
       Number(b instanceof TFolder) - Number(a instanceof TFolder) || a.name.localeCompare(b.name, undefined, { numeric: true }));
   }
   async show(type: string, center = false) {
-    if (type === CONSOLE) this.restoreConsole();
+    if (type === CONSOLE) {
+      this.restoreConsole();
+      if (!this.consoleLayout?.maximized) this.setConsoleLayout();
+    }
     let leaf = center ? undefined : this.app.workspace.getLeavesOfType(type)[0];
     if (!leaf) {
       leaf = type === CONSOLE ? this.app.workspace.getLeaf('split', 'horizontal') :
@@ -289,17 +301,76 @@ export default class YHWH extends Plugin {
     modal.open();
   }
   async toggle(type: string) {
-    if (type === CONSOLE && this.hiddenConsoleGroups.size) return this.show(CONSOLE);
+    if (type === CONSOLE) {
+      if (this.hiddenConsoleGroups.size || this.consoleLayout && !this.consoleLayout.maximized) return this.show(CONSOLE);
+      this.setConsoleLayout();
+    }
     const leaves = this.app.workspace.getLeavesOfType(type);
     if (leaves.length) leaves.forEach(leaf => leaf.detach());
     else await this.show(type);
   }
-  async toggleFilesFocus() {
-    const center = this.app.workspace.getLeavesOfType(NAV).filter(leaf => leaf.getRoot() === this.app.workspace.rootSplit);
-    if (center.length) {
-      center.forEach(leaf => leaf.detach());
-      await this.show(NAV);
-    } else await this.show(NAV, true);
+  private changePane(action: () => Promise<void>) {
+    const result = this.paneChange.then(action);
+    this.paneChange = result.catch(() => {});
+    return result;
+  }
+  private filesSize() {
+    const { workspace } = this.app;
+    const visible = workspace.getLeavesOfType(NAV).filter(leaf => leaf.view.containerEl.getClientRects().length);
+    return visible.some(leaf => leaf.getRoot() === workspace.rootSplit) ? 2 : visible.length ? 1 : 0;
+  }
+  private async setFilesSize(size: number) {
+    const { workspace } = this.app;
+    const leaves = workspace.getLeavesOfType(NAV);
+    const expanded = leaves.find(leaf => leaf.getRoot() === workspace.rootSplit);
+    if (size === 2 && this.consoleLayout?.maximized) this.setConsoleLayout();
+    for (const leaf of leaves) {
+      if (size === 0 || (size === 1 && leaf.getRoot() === workspace.rootSplit) || (size === 2 && leaf !== expanded)) leaf.detach();
+    }
+    if (size) await this.focusPane((size === 2 && expanded) || await this.show(NAV, size === 2));
+  }
+  toggleFilesFocus() {
+    return this.changePane(() => this.setFilesSize(this.filesSize() === 2 ? 1 : 2));
+  }
+  stepFiles(step: number, cycle = false) {
+    return this.changePane(async () => {
+      const current = this.filesSize();
+      const next = cycle ? (current + 1) % 3 : Math.max(0, Math.min(2, current + step));
+      if (next !== current) await this.setFilesSize(next);
+    });
+  }
+  private setConsoleLayout(group?: HTMLElement, maximized = false) {
+    this.consoleLayout?.group.classList.remove('yhwh-console-hidden', 'yhwh-console-maximized');
+    this.consoleLayout?.split.classList.remove('yhwh-console-maximized-split');
+    this.consoleLayout = undefined;
+    const split = group?.parentElement;
+    if (!group || !split) return;
+    group.classList.add(maximized ? 'yhwh-console-maximized' : 'yhwh-console-hidden');
+    if (maximized) split.classList.add('yhwh-console-maximized-split');
+    this.consoleLayout = { group, split, maximized };
+  }
+  stepConsole(step: number) {
+    return this.changePane(async () => {
+      const { workspace } = this.app;
+      const leaf = workspace.getLeavesOfType(CONSOLE)[0];
+      const group = (item?: WorkspaceLeaf) => item?.view.containerEl.closest<HTMLElement>('.workspace-tabs');
+      const current = !leaf?.view.containerEl.getClientRects().length ? 0 : this.consoleLayout?.maximized ? 2 : 1;
+      const next = Math.max(0, Math.min(2, current + step));
+      if (next === current) return;
+      this.setConsoleLayout();
+      if (next) {
+        if (this.filesSize() === 2) await this.setFilesSize(1);
+        const console = await this.show(CONSOLE);
+        if (next === 2) this.setConsoleLayout(group(console) ?? undefined, true);
+        await this.focusPane(console);
+      } else {
+        const tabs = group(leaf);
+        if (tabs && !tabs.querySelector('.workspace-leaf-content:not([data-type="yhwh-console"])')) {
+          this.setConsoleLayout(tabs);
+          await this.focusDocument();
+        } else leaf?.detach();
+      }
+    });
   }
   private restoreConsole() {
     for (const group of this.hiddenConsoleGroups) group.classList.remove('yhwh-console-hidden-for-video');
@@ -1083,7 +1154,7 @@ export default class YHWH extends Plugin {
     this.external(el, ui("the-dynamic-linker-"), 'https://thedynamiclinker.com');
     modal.open();
   }
-  onunload() { this.commandPrompt?.close(); this.mailActivity?.stop(); this.closed = true; this.navigation++; this.listeners.clear(); this.clearCircus(); this.restoreConsole(); }
+  onunload() { this.commandPrompt?.close(); this.mailActivity?.stop(); this.closed = true; this.navigation++; this.listeners.clear(); this.clearCircus(); this.restoreConsole(); this.setConsoleLayout(); }
 }
 
 class YHWHSettings extends PluginSettingTab {

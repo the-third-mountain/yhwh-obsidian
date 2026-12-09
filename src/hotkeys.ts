@@ -36,7 +36,15 @@ const inherited = new Map<string, [string, Pane]>([
   ['alt/home', ['home', 'files']],
   ['ctrl/shift/n', ['new-directory', 'files']],
   ['f2', ['files-rename', 'files']],
+  ['ctrl/f', ['cycle-files', '']],
+  ['ctrl/shift/e', ['cycle-files', '']],
 ]);
+for (const modifier of ['ctrl', 'alt']) {
+  inherited.set(`${modifier}/shift/right`, ['files-expand', '']);
+  inherited.set(`${modifier}/shift/left`, ['files-collapse', '']);
+  inherited.set(`${modifier}/shift/up`, ['terminal-expand', '']);
+  inherited.set(`${modifier}/shift/down`, ['terminal-collapse', '']);
+}
 const moves = [['h', 'left', 'goLeft'], ['j', 'down', 'goDown'], ['k', 'up', 'goUp'], ['l', 'right', 'goRight']] as const;
 for (const [key, direction] of moves) {
   inherited.set('alt/' + key, ['focus-' + direction, '']);
@@ -123,6 +131,11 @@ export function installHotkeys(plugin: YHWH) {
     'new-file': ['New file', () => plugin.newFile()],
     'new-directory': ['New folder', () => plugin.newFolder()],
     'expand-files': ['Maximize or restore Files', () => plugin.toggleFilesFocus()],
+    'cycle-files': ['Cycle Files pane', () => plugin.stepFiles(1, true)],
+    'files-expand': ['Show or maximize Files', () => plugin.stepFiles(1)],
+    'files-collapse': ['Restore or hide Files', () => plugin.stepFiles(-1)],
+    'terminal-expand': ['Show or maximize vault console', () => plugin.stepConsole(1)],
+    'terminal-collapse': ['Restore or hide vault console', () => plugin.stepConsole(-1)],
     'focus-files': ['Focus Files', async () => app.workspace.setActiveLeaf(await plugin.show(NAV), { focus: true })],
     'focus-terminal': ['Focus vault console', async () => app.workspace.setActiveLeaf(await plugin.show(CONSOLE), { focus: true })],
     'focus-editor': ['Focus document', () => plugin.focusDocument()],

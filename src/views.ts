@@ -189,7 +189,7 @@ export class Navigator extends ItemView {
     button(tools, 'Inbox', 'Read YHWH emails', () => p.emails());
     fileButton(tools, '', ui("new-file"), 'file-plus', () => p.run(() => p.newFile()));
     fileButton(tools, '', ui("new-folder"), 'folder-plus', () => p.run(() => p.newFolder()));
-    fileButton(tools, '', ui("toggle-file-manager-in-the-workspace-ctrl-d"), 'maximize', () => p.run(() => p.toggleFilesFocus()));
+    fileButton(tools, '', ui("toggle-file-manager-in-the-workspace"), 'maximize', () => p.run(() => p.toggleFilesFocus()));
     const views = el.createDiv({ cls: 'yhwh-tools yhwh-file-views', attr: { role: 'group', 'aria-label': 'Files view' } });
     for (const [icons, label, icon] of [[true, 'Icon view', 'grid-2x2'], [false, 'List view', 'list']] as const) {
       fileButton(views, '', label, icon, () => this.changeView(icons)).setAttribute('aria-pressed', String(this.icons === icons));
