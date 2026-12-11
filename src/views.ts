@@ -93,8 +93,7 @@ export class Navigator extends ItemView {
           folder instanceof TFolder && this.expanded.delete(folder.path)) {
         event?.preventDefault(); this.clickedFolder = undefined; this.render(); return;
       }
-      if ((!this.icons && key === 'ArrowLeft' && !event?.repeat && target.tagName !== 'INPUT') ||
-        (key === 'Backspace' && target.tagName !== 'INPUT')) {
+      if (!this.icons && key === 'ArrowLeft' && !event?.repeat && target.tagName !== 'INPUT') {
         event?.preventDefault(); this.plugin.run(() => this.plugin.go(parent(this.plugin.folder))); return;
       }
       if (target.tagName === ui("input")) return;
@@ -113,6 +112,15 @@ export class Navigator extends ItemView {
   }
   openEntry(entry: TFile | TFolder, newTab = false) {
     this.plugin.run(() => entry instanceof TFolder ? this.plugin.go(entry.path) : this.plugin.open(entry, newTab, true));
+  }
+  enterSelectedDirectory() {
+    const entry = this.visible[this.index];
+    if (entry instanceof TFolder) return this.plugin.go(entry.path);
+  }
+  async editLocation() {
+    const p = this.plugin;
+    const path = await prompt(this.app, 'Open folder', 'Vault path', '/' + p.folder);
+    if (path !== null) await p.go(resolvePath(p.folder, path));
   }
   renameSelected() {
     const activeRow = this.contentEl.ownerDocument.activeElement?.closest<HTMLElement>('[data-index]');
@@ -219,16 +227,20 @@ export class Navigator extends ItemView {
       const bounds = un.getBoundingClientRect();
       menu.showAtPosition({ x: bounds.left, y: bounds.bottom });
     });
-    const shortcuts = el.createDiv({ cls: 'yhwh-directory-shortcuts', attr: { role: 'group', 'aria-label': 'Shell directories' } });
-    for (const [symbol, title, directory] of [['~', 'Go to vault home', ''], ['@', 'Go to tab prefix', p.anchor], ['/', 'Go to vault root', '']]) {
-      const shortcut = button(shortcuts, '', title, () => p.run(() => p.go(directory)));
-      shortcut.title = `${title} (${symbol})`;
-      shortcut.setAttribute('aria-description', symbol);
-      if (symbol === '@') shortcut.setAttribute('aria-keyshortcuts', '@');
-      shortcut.createSpan({ text: symbol, attr: { 'aria-hidden': 'true' } });
-      shortcut.createEl('small', { text: directory.split('/').at(-1) || this.app.vault.getName(), attr: { dir: 'auto' } });
+    const shortcuts = el.createDiv({ cls: 'yhwh-directory-shortcuts', attr: { role: 'group', 'aria-label': 'Change directory' } });
+    for (const [symbol, title, step] of [['一', 'Back', -1], ['十', 'Forward', 1]] as const) {
+      const directory = p.historyTarget(step);
+      const control = button(shortcuts, symbol, title, () => p.run(() => p.goHistory(step)));
+      control.disabled = directory === undefined;
+      if (directory !== undefined) control.title = `${title} to /${directory}`;
     }
-    const more = button(shortcuts, '…', 'Shell directory actions', () => {
+    button(shortcuts, '..', 'Parent directory', () => p.run(() => p.go(parent(p.folder)))).disabled = !p.folder;
+    button(shortcuts, '～', 'Go to vault home', () => p.run(() => p.go('')));
+    const anchor = button(shortcuts, '＠', 'Go to tab prefix', () => p.run(() => p.go(p.anchor)));
+    anchor.title = `Working bookmark · /${p.anchor}`;
+    anchor.setAttribute('aria-keyshortcuts', '@');
+    button(shortcuts, '/', 'Go to vault root', () => p.run(() => p.go('')));
+    const more = button(universe, '…', 'Shell directory actions', () => {
       const menu = new Menu();
       menu.addItem(item => item.setTitle('cd · Enter selected directory').onClick(() => p.run(() => p.go(target()))));
       menu.addItem(item => item.setTitle('cwat · Set @ to selected directory').onClick(() => p.run(() => p.setAnchor(target()))));
@@ -236,7 +248,6 @@ export class Navigator extends ItemView {
       const bounds = more.getBoundingClientRect();
       menu.showAtPosition({ x: bounds.left, y: bounds.bottom });
     });
-    more.addClass('yhwh-directory-more');
     more.setAttribute('aria-haspopup', 'menu');
     const crumbs = el.createDiv('yhwh-breadcrumbs');
     this.dropTarget(button(crumbs, '/', ui("vault-root"), () => p.run(() => p.go(''))), '');

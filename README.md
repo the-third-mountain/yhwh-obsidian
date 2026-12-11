@@ -56,10 +56,10 @@ or simply copy the three plugin files to your vault's plugin directory.
 - When dragging a workspace tab, the brighter insertion line follows
   Obsidian’s drop position. The mobile tab switcher highlights the slot the
   dragged card will occupy. Obsidian handles tab order, splits, and docking.
-- **Alt+Backspace**, **←** and the first file row (`..`) go up a folder, stopping
-  at the vault root. **Ctrl+H/J/K/L** or the arrows move within the navigator.
-  **Enter** opens the selection and **F2** renames. **Alt+`[` / Alt+`]`**
-  goes back or forward through navigation history.
+- The directory row is `一 十 .. ～ ＠ /`. **Alt+Left** or **Backspace** goes
+  back, and **Alt+Right** goes forward. **Alt+Up** opens the parent, **Alt+Down**
+  enters the selected folder, **Alt+Home** returns to the vault root, and
+  **Ctrl+L** opens a vault path. **Enter** opens the selection and **F2** renames.
   Right-click an entry to rename/move it or open it in a new tab.
 - Create files with any extension, or create folders. Markdown and supported
   media open in Obsidian. Other recognized UTF-8 text files up to 2 MB open

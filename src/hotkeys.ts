@@ -33,6 +33,11 @@ const inherited = new Map<string, [string, Pane]>([
   ['alt/bracketleft', ['back', 'files']],
   ['alt/bracketright', ['forward', 'files']],
   ['alt/backspace', ['parent', 'files']],
+  ['backspace', ['back', 'files']],
+  ['alt/left', ['back', 'files']],
+  ['alt/right', ['forward', 'files']],
+  ['alt/up', ['parent', 'files']],
+  ['alt/down', ['open-selected-directory', 'files']],
   ['alt/home', ['home', 'files']],
   ['ctrl/shift/n', ['new-directory', 'files']],
   ['f2', ['files-rename', 'files']],
@@ -53,6 +58,10 @@ for (const [key, direction] of moves) {
 for (let index = 1; index <= 9; index++) {
   inherited.set('alt/' + index, ['tab-' + index, '']);
   inherited.set('ctrl/' + index, ['tab-' + index, '']);
+}
+const locationBinding = ['location', 'files'] as const;
+function inheritedBinding(combo: string, pane: Scope) {
+  return combo === 'ctrl/l' && pane === 'files' ? locationBinding : inherited.get(combo);
 }
 
 export function installHotkeys(plugin: YHWH) {
@@ -126,6 +135,8 @@ export function installHotkeys(plugin: YHWH) {
     forward: ['Forward', () => plugin.goHistory(1)],
     home: ['Vault root', () => plugin.go('')],
     parent: ['Parent directory', () => plugin.go(parent(plugin.folder))],
+    'open-selected-directory': ['Enter selected folder', ({ navigator }) => navigator?.enterSelectedDirectory()],
+    location: ['Open a directory path', ({ navigator }) => navigator?.editLocation()],
     'anchor-directory': ['Go to @', () => plugin.go(plugin.anchor)],
     refresh: ['Reload folder configuration', () => plugin.go(plugin.folder)],
     'new-file': ['New file', () => plugin.newFile()],
@@ -174,7 +185,7 @@ export function installHotkeys(plugin: YHWH) {
     if (override) return override.command;
     if (videoAction) return videoAction;
     if (combo === 'alt/bracketleft' && location.mailBack) return 'back';
-    const fallback = inherited.get(combo);
+    const fallback = inheritedBinding(combo, location.pane);
     return fallback && (!fallback[1] || fallback[1] === location.pane) ? fallback[0] : '';
   }
 
@@ -230,6 +241,7 @@ export function installHotkeys(plugin: YHWH) {
     function renderResults() {
       results.empty();
       const defaults = [...inherited].map(([combo, [command, when]]) => ({ combo, command, when: when as Scope }));
+      defaults.push({ combo: 'ctrl/l', command: locationBinding[0], when: locationBinding[1] });
       for (const [command, { combos }] of Object.entries(videoActions)) {
         for (const combo of combos) defaults.push({ combo, command, when: 'video' });
       }
@@ -258,13 +270,14 @@ export function installHotkeys(plugin: YHWH) {
       expected = bindings.find(binding => binding.combo === combo) || null;
       const videoAction = Object.keys(videoActions).find(id => videoActions[id].combos.includes(combo));
       const command = resolve(combo, location, videoAction);
-      const prior = expected?.command || (scope === 'video' ? videoAction : inherited.get(combo)?.[0]) || command;
+      const fallback = inheritedBinding(combo, scope ?? location.pane);
+      const prior = expected?.command || (scope === 'video' ? videoAction : fallback?.[0]) || command;
       status.textContent = !combo ? '' : expected?.kind === 'disabled' ? 'Disabled'
         : prior ? actions[prior]?.[0] || prior : 'No binding';
       if (prior && preferred && prior !== preferred) status.append(' · Saving replaces this binding.');
       if (expected) status.append(' · ' + expected.filename);
       actionSelect.value = preferred || (Object.hasOwn(actions, prior) ? prior : 'focus-files');
-      paneSelect.value = expected?.when ?? scope ?? inherited.get(combo)?.[1] ?? '';
+      paneSelect.value = expected?.when ?? scope ?? fallback?.[1] ?? '';
       controls.hidden = loading || !editing;
       renderResults();
     }
@@ -304,6 +317,8 @@ export function installHotkeys(plugin: YHWH) {
     if (combo === 'shift/slash' && target.closest('input, textarea, select, [contenteditable]')) return true;
     const command = resolve(combo, location, location.video ? videoActionForKey(event) : undefined);
     if (!Object.hasOwn(actions, command)) return true;
+    if (location.pane === 'files' && ['back', 'forward', 'parent', 'home', 'open-selected-directory'].includes(command)
+        && target.closest('input, textarea, select, [contenteditable]')) return true;
     const media = videoActions[command];
     if (media && !location.video) return true;
     const moving = moves.some(([, direction]) => command === 'move-' + direction);
@@ -313,7 +328,7 @@ export function installHotkeys(plugin: YHWH) {
       if (media && !runPlayback(location.video!, command)) return true;
       const override = overrideFor(combo, location);
       history.push({ combo, command, context: location.video ? 'video' : location.pane,
-        scope: override?.when ?? (media ? 'video' : inherited.get(combo)?.[1] ?? ''), user: Boolean(override), time: Date.now() });
+        scope: override?.when ?? (media ? 'video' : inheritedBinding(combo, location.pane)?.[1] ?? ''), user: Boolean(override), time: Date.now() });
       if (!media) plugin.run(() => actions[command][1]({ ...location, target }));
     }
     event.preventDefault();

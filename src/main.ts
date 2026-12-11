@@ -66,6 +66,7 @@ export default class YHWH extends Plugin {
   private commandPrompt?: QuickCommand;
   private folderHistory: string[] = [];
   private folderHistoryIndex = -1;
+  private historyTravel = Promise.resolve();
   private closed = false;
   private mailPresence: MailPresence = { letters: [] };
   private inboxEnabled = true;
@@ -88,6 +89,8 @@ export default class YHWH extends Plugin {
     this.trackMail();
     this.current = { ...this.settings };
     this.folder = this.app.vault.getAbstractFileByPath(this.settings.folder) instanceof TFolder ? this.settings.folder : '';
+    this.folderHistory = [this.folder];
+    this.folderHistoryIndex = 0;
     this.anchor = this.folder;
     this.hotkeys = installHotkeys(this);
     this.registerView(NAV, leaf => new Navigator(leaf, this));
@@ -169,7 +172,17 @@ export default class YHWH extends Plugin {
     };
     this.registerEvent(this.app.vault.on('create', filesChanged));
     this.registerEvent(this.app.vault.on('delete', filesChanged));
-    this.registerEvent(this.app.vault.on('rename', filesChanged));
+    this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
+      if (file instanceof TFolder) {
+        const remap = (directory: string) => directory === oldPath || directory.startsWith(oldPath + '/')
+          ? file.path + directory.slice(oldPath.length) : directory;
+        this.folderHistory = this.folderHistory.map(remap);
+        this.anchor = remap(this.anchor);
+        const directory = remap(this.folder);
+        if (directory !== this.folder) { this.run(() => this.go(directory)); return; }
+      }
+      filesChanged();
+    }));
     this.registerObsidianProtocolHandler('yhwh', params => this.run(async () => {
       if (params.folder !== undefined) await this.go(resolvePath('', params.folder));
       if (params.file) {
@@ -251,14 +264,22 @@ export default class YHWH extends Plugin {
     this.changed();
     await this.save();
   }
-  async goHistory(step: number) {
+  private historyIndex(step: -1 | 1) {
     for (let index = this.folderHistoryIndex + step; index >= 0 && index < this.folderHistory.length; index += step) {
       const path = this.folderHistory[index];
-      if (this.app.vault.getAbstractFileByPath(path || '/') instanceof TFolder) {
-        await this.go(path, index);
-        return;
-      }
+      if (this.app.vault.getAbstractFileByPath(path || '/') instanceof TFolder) return index;
     }
+    return -1;
+  }
+  historyTarget(step: -1 | 1): string | undefined {
+    return this.folderHistory[this.historyIndex(step)];
+  }
+  goHistory(step: -1 | 1) {
+    this.historyTravel = this.historyTravel.catch(() => {}).then(async () => {
+      const index = this.historyIndex(step);
+      if (index >= 0) await this.go(this.folderHistory[index], index);
+    });
+    return this.historyTravel;
   }
   entries(directory = this.folder): Array<TFile | TFolder> {
     const folder = this.app.vault.getAbstractFileByPath(directory || '/');
